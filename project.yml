@@ -15,10 +15,10 @@ packages:
     exactVersion: 0.9.20
   AltSign:
     url: https://github.com/SideStore/AltSign
-    revision: 868f0ff
+    revision: 868f0ff3b88252c00a010e11e67e272071ecc217
   AnisetteKit:
     url: https://github.com/mahee96/AnisetteKit
-    revision: 081200e
+    revision: 081200ec0cfcecc1fd7ef0dd8c5ddc62bd040c88
   Crypto:
     url: https://github.com/apple/swift-crypto
     exactVersion: 4.5.2
