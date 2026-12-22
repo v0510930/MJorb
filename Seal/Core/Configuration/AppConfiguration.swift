@@ -13,6 +13,13 @@ enum AppConfiguration {
         static let grandSlamLookupURL = URL(string: "https://gsa.apple.com/grandslam/GsService2/lookup")!
     }
 
+    // MARK: - 自有源与卡密服务
+    enum CustomSource {
+        /// 构建时请在 Info.plist / project.yml 的 CustomSourceBaseURL 填入 Cloudflare Workers 地址
+        /// 例如 https://seal-custom-api.<your-subdomain>.workers.dev
+        static let defaultBaseURL = "https://REPLACE_WITH_WORKERS_URL"
+    }
+
     // MARK: - 文件路径
     enum Paths {
         static let applicationSupportSubdirectory = "Seal"
