@@ -1,0 +1,297 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Seal Custom Source & Card Service",
+    "version": "1.0.0",
+    "description": "Self-hosted app source catalog and card-based entitlement service for the Seal-derived sideload tool. Replaces the upstream official source and card system."
+  },
+  "servers": [{ "url": "https://your-domain.example/api/v1" }],
+  "security": [{ "DeviceToken": [] }],
+  "paths": {
+    "/config": {
+      "get": {
+        "summary": "Client bootstrap configuration",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Config",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Config" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/device/register": {
+      "post": {
+        "summary": "Register or refresh a device identity",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeviceRegisterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device record and bearer token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DeviceRegisterResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog": {
+      "get": {
+        "summary": "Public app source catalog (no card required)",
+        "security": [],
+        "parameters": [
+          { "name": "If-None-Match", "in": "header", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Catalog" }
+              }
+            }
+          },
+          "304": { "description": "Not modified" }
+        }
+      }
+    },
+    "/catalog/authorized": {
+      "get": {
+        "summary": "Entitlement-gated catalog (requires valid card)",
+        "responses": {
+          "200": {
+            "description": "Authorized catalog",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Catalog" }
+              }
+            }
+          },
+          "403": { "description": "No active entitlement" }
+        }
+      }
+    },
+    "/card/redeem": {
+      "post": {
+        "summary": "Redeem a card code for the calling device",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CardRedeemRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Redemption result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Entitlement" }
+              }
+            }
+          },
+          "409": { "description": "Card already redeemed or bound to another device" },
+          "410": { "description": "Card expired or disabled" },
+          "422": { "description": "Invalid card code" }
+        }
+      }
+    },
+    "/entitlement": {
+      "get": {
+        "summary": "Current device entitlement and expiry",
+        "responses": {
+          "200": {
+            "description": "Entitlement",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Entitlement" }
+              }
+            }
+          },
+          "404": { "description": "Not activated" }
+        }
+      }
+    },
+    "/order/recover": {
+      "post": {
+        "summary": "Recover an order on the same device after reinstall",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["order_id"],
+                "properties": { "order_id": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Entitlement",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Entitlement" }
+              }
+            }
+          },
+          "403": { "description": "Order does not belong to this device" }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "summary": "Order history for this device",
+        "responses": {
+          "200": {
+            "description": "Orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orders": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "DeviceToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token returned by /device/register, stored in Keychain"
+      }
+    },
+    "schemas": {
+      "Config": {
+        "type": "object",
+        "required": ["api_version", "catalog_url", "authorized_catalog_url", "min_client_version"],
+        "properties": {
+          "api_version": { "type": "string", "example": "1" },
+          "catalog_url": { "type": "string", "format": "uri" },
+          "authorized_catalog_url": { "type": "string", "format": "uri" },
+          "min_client_version": { "type": "string", "example": "1.0.0" },
+          "notice": { "type": "string" },
+          "support_url": { "type": "string", "format": "uri" }
+        }
+      },
+      "DeviceRegisterRequest": {
+        "type": "object",
+        "required": ["device_code", "platform", "app_version"],
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "description": "Stable device identifier derived from Keychain UUID -> identifierForVendor -> random fallback (same strategy as Reloc DeviceIdentity.swift)"
+          },
+          "platform": { "type": "string", "enum": ["ios"] },
+          "app_version": { "type": "string" }
+        }
+      },
+      "DeviceRegisterResponse": {
+        "type": "object",
+        "required": ["device_id", "device_token"],
+        "properties": {
+          "device_id": { "type": "string" },
+          "device_token": { "type": "string" },
+          "registered_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CardRedeemRequest": {
+        "type": "object",
+        "required": ["card_code"],
+        "properties": {
+          "card_code": { "type": "string", "description": "Card code issued by the operator" },
+          "order_id": { "type": "string", "description": "Optional order reference for recovery" }
+        }
+      },
+      "Entitlement": {
+        "type": "object",
+        "required": ["device_id", "status", "plan", "expires_at", "features"],
+        "properties": {
+          "device_id": { "type": "string" },
+          "order_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["active", "expired", "revoked"] },
+          "plan": { "type": "string", "enum": ["trial", "monthly", "yearly", "permanent"] },
+          "issued_at": { "type": "string", "format": "date-time" },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "null means permanent"
+          },
+          "features": {
+            "type": "object",
+            "description": "Feature gates controlled by the card; location is the integrated Reloc engine",
+            "properties": {
+              "authorized_catalog": { "type": "boolean" },
+              "location": { "type": "boolean" }
+            }
+          },
+          "server_time": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "order_id": { "type": "string" },
+          "plan": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "type": "string", "enum": ["active", "expired", "revoked"] }
+        }
+      },
+      "Catalog": {
+        "type": "object",
+        "required": ["revision", "apps"],
+        "properties": {
+          "revision": { "type": "string", "description": "Monotonic revision for ETag and local cache validation" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "apps": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AppEntry" }
+          }
+        }
+      },
+      "AppEntry": {
+        "type": "object",
+        "required": ["id", "name", "bundle_id", "version", "download_url"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "bundle_id": { "type": "string" },
+          "version": { "type": "string" },
+          "build": { "type": "string" },
+          "min_ios": { "type": "string" },
+          "size_bytes": { "type": "integer" },
+          "sha256": { "type": "string" },
+          "download_url": { "type": "string", "format": "uri" },
+          "icon_url": { "type": "string", "format": "uri" },
+          "category": { "type": "string" },
+          "requires_entitlement": { "type": "boolean", "default": false },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}
