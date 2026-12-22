@@ -6,13 +6,15 @@ import Foundation
 struct UpdateChecker {
     static let shared = UpdateChecker()
 
-    private let repo = "dmjorb/Seal-Releases"
+    /// 复刻版不连接上游官方发布源，版本提示由自有源 /config 的 notice 字段承担。
     private let lastNotifiedVersionKey = "update_notifier.last_notified_version"
 
     /// 检查更新，返回需要展示的通知内容（无更新返回 nil）
     /// - Parameter force: 手动检查时传 true，忽略已通知记录，有新版本就弹
     func check(force: Bool = false) async -> UpdateNotice? {
-        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else {
+        guard let base = URL(string: AppConfiguration.CustomSource.defaultBaseURL),
+              !base.absoluteString.contains("REPLACE_WITH"),
+              let url = URL(string: "\(base.absoluteString)/api/v1/config") else {
             return nil
         }
 
