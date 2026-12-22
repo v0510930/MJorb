@@ -1,0 +1,40 @@
+name = "seal-custom-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[kv_namespaces]]
+binding = "CONFIG"
+id = "REPLACE_WITH_CONFIG_KV_ID"
+
+[[kv_namespaces]]
+binding = "DEVICES"
+id = "REPLACE_WITH_DEVICES_KV_ID"
+
+[[kv_namespaces]]
+binding = "CARDS"
+id = "REPLACE_WITH_CARDS_KV_ID"
+
+[[kv_namespaces]]
+binding = "ENTITLEMENTS"
+id = "REPLACE_WITH_ENTITLEMENTS_KV_ID"
+
+[[kv_namespaces]]
+binding = "ORDERS"
+id = "REPLACE_WITH_ORDERS_KV_ID"
+
+[[kv_namespaces]]
+binding = "CATALOG"
+id = "REPLACE_WITH_CATALOG_KV_ID"
+
+[vars]
+API_VERSION = "1"
+APP_NAME = "Seal Custom"
+
+# Secrets (set locally with: wrangler secret put <NAME>):
+#   CARD_SECRET     - 32-byte secret for signing card codes
+#   TOKEN_SECRET    - 32-byte secret for signing device bearer tokens
+#   ADMIN_TOKEN     - admin API bearer token
