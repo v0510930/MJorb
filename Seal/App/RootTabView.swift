@@ -4,13 +4,13 @@ struct RootTabView: View {
     @ObservedObject var appsViewModel: AppsViewModel
     @ObservedObject var settingsViewModel: SettingsViewModel
     let certificateExportHandler: CertificateExportHandler
+    @StateObject private var sourceViewModel = SourceViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: AppSection = .apps
     @State private var launchCheckInProgress = false
     @State private var lastLaunchCheckAt: Date?
     @AppStorage("appearance.mode") private var appearanceRawValue = SealAppearance.system.rawValue
     @AppStorage("appearance.accent") private var accentRawValue = SealAccentTheme.system.rawValue
-    @State private var updateNotice: UpdateNotice?
 
     var body: some View {
         TabView(selection: $selection) {
@@ -23,6 +23,23 @@ struct RootTabView: View {
                     .accessibilityIdentifier("root-tab-apps")
             }
             .tag(AppSection.apps)
+
+            SourceRootView(
+                viewModel: sourceViewModel,
+                appsViewModel: appsViewModel
+            )
+            .tabItem {
+                Label(AppSection.source.title, systemImage: AppSection.source.systemImage)
+                    .accessibilityIdentifier("root-tab-source")
+            }
+            .tag(AppSection.source)
+
+            RelocFeatureView(sourceViewModel: sourceViewModel)
+                .tabItem {
+                    Label(AppSection.location.title, systemImage: AppSection.location.systemImage)
+                        .accessibilityIdentifier("root-tab-location")
+                }
+                .tag(AppSection.location)
 
             SettingsRootView(
                 viewModel: settingsViewModel,
@@ -42,9 +59,7 @@ struct RootTabView: View {
         .task {
             await LocalNetworkPermissionPrimer.requestIfNeeded()
             await performLaunchCheck(force: true)
-            if let notice = await UpdateChecker.shared.check() {
-                updateNotice = notice
-            }
+            await sourceViewModel.refresh()
         }
         .onChange(of: appsViewModel.shouldOpenSettings) { shouldOpen in
             guard shouldOpen else { return }
@@ -68,9 +83,7 @@ struct RootTabView: View {
                     await settingsViewModel.testLocalDevVPN()
                     await appsViewModel.resumePendingVPNAction()
                     await performLaunchCheck(force: true)
-            if let notice = await UpdateChecker.shared.check() {
-                updateNotice = notice
-            }
+                    await sourceViewModel.refresh(force: true)
                 }
                 return
             }
@@ -81,18 +94,14 @@ struct RootTabView: View {
                 return
             }
 
+            if url.scheme?.lowercased() == "reloc" {
+                RelocViewModel.shared.handleIncomingURL(url)
+                return
+            }
+
             guard url.isFileURL else { return }
             selection = .apps
             Task { await appsViewModel.importSelectedFile(url) }
-        }
-        .overlay {
-            if let notice = updateNotice {
-                UpdateNoticeView(notice: notice) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                        updateNotice = nil
-                    }
-                }
-            }
         }
     }
 
