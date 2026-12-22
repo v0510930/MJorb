@@ -14,11 +14,11 @@ packages:
     url: https://github.com/weichsel/ZIPFoundation
     exactVersion: 0.9.20
   AltSign:
-    url: https://github.com/SideStore/AltSign
-    revision: 868f0ff3b88252c00a010e11e67e272071ecc217
+    url: https://github.com/v0510930/AltSign
+    branch: 868f0ff
   AnisetteKit:
-    url: https://github.com/mahee96/AnisetteKit
-    revision: 081200ec0cfcecc1fd7ef0dd8c5ddc62bd040c88
+    url: https://github.com/v0510930/AnisetteKit
+    branch: 081200e
   Crypto:
     url: https://github.com/apple/swift-crypto
     exactVersion: 4.5.2
@@ -35,9 +35,20 @@ targets:
       - path: Seal
         excludes:
           - "Resources/Anisette/*.so"
+          - "Features/Reloc/Resources/MFi/**"
+          - "Features/Reloc/Resources/Assets.xcassets/**"
     resources:
       - path: Seal/Resources/Anisette
+      - path: Seal/Features/Reloc/Resources/MFi
+        buildPhase: resources
+        type: folder
     dependencies:
+      - sdk: Security.framework
+      - sdk: MapKit.framework
+      - sdk: CoreLocation.framework
+      - sdk: AVFoundation.framework
+      - sdk: AVKit.framework
+      - sdk: AppIntents.framework
       - package: ZIPFoundation
       - package: AltSign
         product: AltSign-Static
@@ -61,11 +72,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SealOriginalBundleIdentifier: com.mjorb.seal
+        CustomSourceBaseURL: $(CUSTOM_SOURCE_BASE_URL)
         CFBundleURLTypes:
           - CFBundleURLName: com.mjorb.seal
             CFBundleURLSchemes:
               - seal
               - sidestore
+              - reloc
         CFBundleDocumentTypes:
           - CFBundleTypeName: IPA Archive
             CFBundleTypeRole: Viewer
@@ -74,8 +87,18 @@ targets:
               - com.apple.itunes.ipa
               - public.zip-archive
               - public.data
+          - CFBundleTypeName: GPX Route
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.topografix.gpx
+              - public.xml
+          - CFBundleTypeName: Reloc Backup
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.json
         LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true
+        UIApplicationSupportsIndirectInputEvents: true
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.apple.itunes.ipa
             UTTypeDescription: iOS App Archive
@@ -88,11 +111,33 @@ targets:
               public.mime-type:
                 - application/octet-stream
                 - application/x-itunes-ipa
+          - UTTypeIdentifier: com.topografix.gpx
+            UTTypeDescription: GPS Exchange Format (GPX)
+            UTTypeConformsTo:
+              - public.xml
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - gpx
+              public.mime-type:
+                - application/gpx+xml
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Seal 通过本地通道连接此设备并安装应用。
+        NSLocationWhenInUseUsageDescription: 用于定位注入期间保持后台运行并触发系统定位服务订阅。
+        NSLocationAlwaysAndWhenInUseUsageDescription: 用于定位注入期间保持后台活跃，避免系统挂起导致模拟位置中断。
+        UIBackgroundModes:
+          - location
+          - audio
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mjorb.seal
@@ -102,6 +147,7 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: Seal/Resources/Seal.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Seal/Features/Reloc/Core/ObjC/Reloc-Bridging-Header.h
   SealTunnel:
     type: app-extension
     platform: iOS
